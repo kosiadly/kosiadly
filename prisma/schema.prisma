@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  name           String
+  passwordHash   String
+  role           String   @default("WORKER") // OWNER, OFFICE, PROJECT_MANAGER, TEAM_LEADER, WORKER
+  phone          String?
+  avatarUrl      String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  teamId         String?
+  team           Team?    @relation(fields: [teamId], references: [id])
+
+  managedProjects  Project[]       @relation("ProjectManager")
+  photos           Photo[]
+  approvals        StageApproval[] @relation("Approver")
+  snagAssignments  Snag[]          @relation("SnagAssignee")
+  snagReports      Snag[]          @relation("SnagReporter")
+  notifications    Notification[]
+  checklistItems   ChecklistItem[] @relation("ChecklistCompletedBy")
+
+  @@index([role])
+  @@index([teamId])
+}
+
+model Team {
+  id          String   @id @default(cuid())
+  name        String
+  leaderId    String?
+  color       String   @default("#0f3f63")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members     User[]
+  projects    Project[]
+
+  @@index([leaderId])
+}
+
+model Project {
+  id              String   @id @default(cuid())
+  name            String
+  address         String
+  postcode        String?
+  city            String?
+  projectType     String   @default("EWI") // EWI, ICF, BOTH
+  status          String   @default("SETUP") // Current stage name
+  priority        String   @default("MEDIUM") // LOW, MEDIUM, HIGH, URGENT
+  progress        Int      @default(0) // 0-100
+  startDate       DateTime?
+  targetEndDate   DateTime?
+  actualEndDate   DateTime?
+  budget          Float?
+  notes           String?
+  latitude        Float?
+  longitude       Float?
+  clientName      String?
+  clientPhone     String?
+  clientEmail     String?
+  isArchived      Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  managerId       String?
+  manager         User?    @relation("ProjectManager", fields: [managerId], references: [id])
+  teamId          String?
+  team            Team?    @relation(fields: [teamId], references: [id])
+
+  stages          ProjectStage[]
+  photos          Photo[]
+  snags           Snag[]
+  payments        Payment[]
+
+  @@index([status])
+  @@index([managerId])
+  @@index([teamId])
+  @@index([priority])
+}
+
+model ProjectStage {
+  id              String   @id @default(cuid())
+  projectId       String
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stageName       String   // SETUP, SSWP, PROTECTION, MATERIALS, BOARDING, FIXINGS, BASECOAT, PRIMER, FINISH, SNAGGING, COMPLETION, PAYMENT_REQUEST, CLOSED
+  stageOrder      Int
+  status          String   @default("LOCKED") // LOCKED, ACTIVE, IN_PROGRESS, AWAITING_APPROVAL, APPROVED, REJECTED
+  startedAt       DateTime?
+  completedAt     DateTime?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  checklist       ChecklistItem[]
+  photos          Photo[]         @relation("StagePhotos")
+  approval        StageApproval?
+
+  @@unique([projectId, stageName])
+  @@index([projectId])
+  @@index([status])
+}
+
+model ChecklistItem {
+  id              String   @id @default(cuid())
+  stageId         String
+  stage           ProjectStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  label           String
+  isRequired      Boolean  @default(true)
+  isCompleted     Boolean  @default(false)
+  completedAt     DateTime?
+  completedById   String?
+  completedBy     User?    @relation("ChecklistCompletedBy", fields: [completedById], references: [id])
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  @@index([stageId])
+}
+
+model StageApproval {
+  id              String   @id @default(cuid())
+  stageId         String   @unique
+  stage           ProjectStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  status          String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  approverId      String?
+  approver        User?    @relation("Approver", fields: [approverId], references: [id])
+  approvedAt      DateTime?
+  rejectedAt      DateTime?
+  rejectionReason String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([status])
+}
+
+model Photo {
+  id              String   @id @default(cuid())
+  url             String
+  thumbnailUrl    String?
+  fileName        String
+  fileSize        Int?
+  mimeType        String?
+  category        String   @default("GENERAL") // BEFORE, MATERIALS, BOARDING, FIXINGS, MESH, BASECOAT, PRIMER, FINISH, SNAG, COMPLETION, GENERAL
+  caption         String?
+  latitude        Float?
+  longitude       Float?
+  takenAt         DateTime?
+  createdAt       DateTime @default(now())
+
+  projectId       String
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stageId         String?
+  stage           ProjectStage? @relation("StagePhotos", fields: [stageId], references: [id])
+  uploadedById    String?
+  uploadedBy      User?    @relation(fields: [uploadedById], references: [id])
+  snagId          String?
+  snag            Snag?    @relation(fields: [snagId], references: [id])
+
+  @@index([projectId])
+  @@index([stageId])
+  @@index([category])
+  @@index([snagId])
+}
+
+model Snag {
+  id              String   @id @default(cuid())
+  projectId       String
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title           String
+  description     String?
+  severity        String   @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
+  status          String   @default("NEW") // NEW, ASSIGNED, IN_PROGRESS, WAITING_APPROVAL, CLOSED
+  location        String?
+  deadline        DateTime?
+  resolvedAt      DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  reportedById    String?
+  reportedBy      User?    @relation("SnagReporter", fields: [reportedById], references: [id])
+  assignedToId    String?
+  assignedTo      User?    @relation("SnagAssignee", fields: [assignedToId], references: [id])
+
+  photos          Photo[]
+
+  @@index([projectId])
+  @@index([status])
+  @@index([assignedToId])
+  @@index([severity])
+}
+
+model Payment {
+  id              String   @id @default(cuid())
+  projectId       String
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  amount          Float
+  description     String?
+  status          String   @default("PENDING") // PENDING, READY, APPROVED, PAID, BLOCKED
+  invoiceRef      String?
+  blockedReason   String?
+  requestedAt     DateTime @default(now())
+  approvedAt      DateTime?
+  paidAt          DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([status])
+}
+
+model Notification {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title           String
+  message         String
+  type            String   @default("INFO") // INFO, WARNING, ACTION, PAYMENT, APPROVAL, SNAG
+  isRead          Boolean  @default(false)
+  actionUrl       String?
+  createdAt       DateTime @default(now())
+
+  @@index([userId])
+  @@index([isRead])
+}
