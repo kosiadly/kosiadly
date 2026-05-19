@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import {
   Camera,
   Loader2,
@@ -29,41 +29,43 @@ export default function PhotosPage() {
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [selectedPhoto, setSelectedPhoto] = useState<PhotoWithProject | null>(null);
 
-  const fetchData = useCallback(async () => {
-    try {
-      const projectsRes = await fetch("/api/projects");
-      if (!projectsRes.ok) return;
-      const projectsList: ProjectWithRelations[] = await projectsRes.json();
-      setProjects(projectsList);
-
-      const photoResults = await Promise.all(
-        projectsList.map(async (project) => {
-          try {
-            const res = await fetch(`/api/projects/${project.id}/photos`);
-            if (!res.ok) return [];
-            const projectPhotos: PhotoType[] = await res.json();
-            return projectPhotos.map((p) => ({
-              ...p,
-              projectName: project.name,
-              projectId: project.id,
-            }));
-          } catch {
-            return [];
-          }
-        })
-      );
-
-      setPhotos(photoResults.flat());
-    } catch {
-      // silently handle
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    let cancelled = false;
+    async function load() {
+      try {
+        const projectsRes = await fetch("/api/projects");
+        if (!projectsRes.ok) return;
+        const projectsList: ProjectWithRelations[] = await projectsRes.json();
+        if (cancelled) return;
+        setProjects(projectsList);
+
+        const photoResults = await Promise.all(
+          projectsList.map(async (project) => {
+            try {
+              const res = await fetch(`/api/projects/${project.id}/photos`);
+              if (!res.ok) return [];
+              const projectPhotos: PhotoType[] = await res.json();
+              return projectPhotos.map((p) => ({
+                ...p,
+                projectName: project.name,
+                projectId: project.id,
+              }));
+            } catch {
+              return [];
+            }
+          })
+        );
+
+        if (!cancelled) setPhotos(photoResults.flat());
+      } catch {
+        // silently handle
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, []);
 
   const filtered = photos.filter((p) => {
     if (projectFilter !== "All" && p.projectId !== projectFilter) return false;
@@ -78,6 +80,8 @@ export default function PhotosPage() {
     },
     {} as Record<string, number>
   );
+
+  const [weekStart] = useState(() => Date.now() - 7 * 86400000);
 
   const navigatePhoto = (direction: 1 | -1) => {
     if (!selectedPhoto) return;
@@ -138,7 +142,7 @@ export default function PhotosPage() {
             {photos.filter(
               (p) =>
                 new Date(p.createdAt) >=
-                new Date(Date.now() - 7 * 86400000)
+                new Date(weekStart)
             ).length}
           </p>
         </div>

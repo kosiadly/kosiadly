@@ -1,9 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { PROJECT_STAGES, STAGE_CHECKLISTS } from "@/lib/constants";
 
-export async function GET(_request: NextRequest) {
+export async function GET() {
   try {
     await prisma.notification.deleteMany();
     await prisma.checklistItem.deleteMany();

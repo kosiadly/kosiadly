@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -87,46 +87,66 @@ export default function ProjectDetailPage() {
     deadline: "",
   });
 
-  const fetchProject = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/projects/${projectId}`);
-      if (res.ok) setProject(await res.json());
-    } catch {
-      /* silent */
-    }
-  }, [projectId]);
-
-  const fetchStages = useCallback(async () => {
+  const reloadStages = async () => {
     try {
       const res = await fetch(`/api/projects/${projectId}/stages`);
       if (res.ok) setStages(await res.json());
     } catch {
       /* silent */
     }
-  }, [projectId]);
+  };
 
-  const fetchPhotos = useCallback(async () => {
+  const reloadProject = async () => {
+    try {
+      const res = await fetch(`/api/projects/${projectId}`);
+      if (res.ok) setProject(await res.json());
+    } catch {
+      /* silent */
+    }
+  };
+
+  const reloadPhotos = async () => {
     try {
       const res = await fetch(`/api/projects/${projectId}/photos`);
       if (res.ok) setPhotos(await res.json());
     } catch {
       /* silent */
     }
-  }, [projectId]);
+  };
 
-  const fetchSnags = useCallback(async () => {
+  const reloadSnags = async () => {
     try {
       const res = await fetch(`/api/projects/${projectId}/snags`);
       if (res.ok) setSnags(await res.json());
     } catch {
       /* silent */
     }
-  }, [projectId]);
+  };
 
   useEffect(() => {
-    Promise.all([fetchProject(), fetchStages(), fetchPhotos(), fetchSnags()])
-      .finally(() => setLoading(false));
-  }, [fetchProject, fetchStages, fetchPhotos, fetchSnags]);
+    let cancelled = false;
+    async function load() {
+      try {
+        const [projRes, stagesRes, photosRes, snagsRes] = await Promise.all([
+          fetch(`/api/projects/${projectId}`),
+          fetch(`/api/projects/${projectId}/stages`),
+          fetch(`/api/projects/${projectId}/photos`),
+          fetch(`/api/projects/${projectId}/snags`),
+        ]);
+        if (cancelled) return;
+        if (projRes.ok) setProject(await projRes.json());
+        if (stagesRes.ok) setStages(await stagesRes.json());
+        if (photosRes.ok) setPhotos(await photosRes.json());
+        if (snagsRes.ok) setSnags(await snagsRes.json());
+      } catch {
+        /* silent */
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, [projectId]);
 
   const toggleChecklist = async (stageId: string, itemId: string) => {
     setTogglingItems((prev) => new Set(prev).add(itemId));
@@ -140,7 +160,7 @@ export default function ProjectDetailPage() {
         }
       );
       if (res.ok) {
-        await fetchStages();
+        await reloadStages();
       }
     } catch {
       /* silent */
@@ -165,7 +185,7 @@ export default function ProjectDetailPage() {
         }
       );
       if (res.ok) {
-        await Promise.all([fetchProject(), fetchStages()]);
+        await Promise.all([reloadProject(), reloadStages()]);
       }
     } catch {
       /* silent */
@@ -186,7 +206,7 @@ export default function ProjectDetailPage() {
         }
       );
       if (res.ok) {
-        await Promise.all([fetchProject(), fetchStages()]);
+        await Promise.all([reloadProject(), reloadStages()]);
       }
     } catch {
       /* silent */
@@ -209,7 +229,7 @@ export default function ProjectDetailPage() {
         }
       );
       if (res.ok) {
-        await Promise.all([fetchProject(), fetchStages()]);
+        await Promise.all([reloadProject(), reloadStages()]);
       }
     } catch {
       /* silent */
@@ -238,7 +258,7 @@ export default function ProjectDetailPage() {
             stageId: stageId || undefined,
           }),
         });
-        await Promise.all([fetchPhotos(), fetchStages()]);
+        await Promise.all([reloadPhotos(), reloadStages()]);
       } catch {
         /* silent */
       }
@@ -268,7 +288,7 @@ export default function ProjectDetailPage() {
           location: "",
           deadline: "",
         });
-        await fetchSnags();
+        await reloadSnags();
       }
     } catch {
       /* silent */
@@ -304,10 +324,6 @@ export default function ProjectDetailPage() {
   const filteredPhotos = photoFilter
     ? photos.filter((p) => p.category === photoFilter)
     : photos;
-
-  const activeStage = stages.find(
-    (s) => s.status === "ACTIVE" || s.status === "IN_PROGRESS"
-  );
 
   return (
     <div className="space-y-6">
@@ -528,6 +544,7 @@ export default function ProjectDetailPage() {
                           onClick={() => setLightboxPhoto(photo)}
                           className="group relative aspect-square overflow-hidden rounded-lg bg-gray-100"
                         >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={photo.thumbnailUrl || photo.url}
                             alt={photo.caption || photo.fileName}
@@ -800,6 +817,7 @@ export default function ProjectDetailPage() {
                                   onClick={() => setLightboxPhoto(photo)}
                                   className="group relative aspect-square overflow-hidden rounded-lg bg-gray-100"
                                 >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img
                                     src={photo.thumbnailUrl || photo.url}
                                     alt={photo.caption || photo.fileName}
@@ -910,6 +928,7 @@ export default function ProjectDetailPage() {
                   onClick={() => setLightboxPhoto(photo)}
                   className="group relative aspect-square overflow-hidden rounded-xl bg-gray-100"
                 >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={photo.thumbnailUrl || photo.url}
                     alt={photo.caption || photo.fileName}
@@ -1044,6 +1063,7 @@ export default function ProjectDetailPage() {
                                 onClick={() => setLightboxPhoto(photo)}
                                 className="group relative aspect-square overflow-hidden rounded-lg bg-gray-100"
                               >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
                                   src={photo.thumbnailUrl || photo.url}
                                   alt={photo.caption || photo.fileName}
@@ -1077,6 +1097,7 @@ export default function ProjectDetailPage() {
           </DialogHeader>
           {lightboxPhoto && (
             <div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={lightboxPhoto.url}
                 alt={lightboxPhoto.caption || lightboxPhoto.fileName}

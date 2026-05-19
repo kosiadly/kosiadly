@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import {
   Users,
   Plus,
@@ -58,7 +58,7 @@ export default function TeamsPage() {
   const [formLeaderId, setFormLeaderId] = useState("");
   const [creating, setCreating] = useState(false);
 
-  const fetchData = useCallback(async () => {
+  const reloadData = async () => {
     try {
       const [teamsRes, usersRes] = await Promise.all([
         fetch("/api/teams"),
@@ -68,14 +68,29 @@ export default function TeamsPage() {
       if (usersRes.ok) setUsers(await usersRes.json());
     } catch {
       // silently handle
-    } finally {
-      setLoading(false);
     }
-  }, []);
+  };
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    let cancelled = false;
+    async function load() {
+      try {
+        const [teamsRes, usersRes] = await Promise.all([
+          fetch("/api/teams"),
+          fetch("/api/users"),
+        ]);
+        if (cancelled) return;
+        if (teamsRes.ok) setTeams(await teamsRes.json());
+        if (usersRes.ok) setUsers(await usersRes.json());
+      } catch {
+        // silently handle
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,7 +111,7 @@ export default function TeamsPage() {
         setFormColor(TEAM_COLORS[0]);
         setFormLeaderId("");
         setShowForm(false);
-        await fetchData();
+        await reloadData();
       }
     } catch {
       // silently handle

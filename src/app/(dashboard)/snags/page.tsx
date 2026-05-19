@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -40,39 +40,40 @@ export default function SnagsPage() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [severityFilter, setSeverityFilter] = useState("All");
 
-  const fetchSnags = useCallback(async () => {
-    try {
-      const projectsRes = await fetch("/api/projects");
-      if (!projectsRes.ok) return;
-      const projects: ProjectWithRelations[] = await projectsRes.json();
-
-      const snagResults = await Promise.all(
-        projects.map(async (project) => {
-          try {
-            const res = await fetch(`/api/projects/${project.id}/snags`);
-            if (!res.ok) return [];
-            const projectSnags: SnagType[] = await res.json();
-            return projectSnags.map((s) => ({
-              ...s,
-              project: { id: project.id, name: project.name, address: project.address },
-            }));
-          } catch {
-            return [];
-          }
-        })
-      );
-
-      setSnags(snagResults.flat());
-    } catch {
-      // silently handle
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchSnags();
-  }, [fetchSnags]);
+    let cancelled = false;
+    async function load() {
+      try {
+        const projectsRes = await fetch("/api/projects");
+        if (!projectsRes.ok) return;
+        const projects: ProjectWithRelations[] = await projectsRes.json();
+
+        const snagResults = await Promise.all(
+          projects.map(async (project) => {
+            try {
+              const res = await fetch(`/api/projects/${project.id}/snags`);
+              if (!res.ok) return [];
+              const projectSnags: SnagType[] = await res.json();
+              return projectSnags.map((s) => ({
+                ...s,
+                project: { id: project.id, name: project.name, address: project.address },
+              }));
+            } catch {
+              return [];
+            }
+          })
+        );
+
+        if (!cancelled) setSnags(snagResults.flat());
+      } catch {
+        // silently handle
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, []);
 
   const filtered = snags.filter((s) => {
     if (statusFilter !== "All" && s.status !== statusFilter) return false;
@@ -80,11 +81,12 @@ export default function SnagsPage() {
     return true;
   });
 
+  const [weekStart] = useState(() => Date.now() - 7 * 86400000);
+
   const openSnags = snags.filter((s) => s.status !== "CLOSED");
   const criticalSnags = snags.filter((s) => s.severity === "CRITICAL" && s.status !== "CLOSED");
-  const oneWeekAgo = new Date(Date.now() - 7 * 86400000);
   const resolvedThisWeek = snags.filter(
-    (s) => s.resolvedAt && new Date(s.resolvedAt) >= oneWeekAgo
+    (s) => s.resolvedAt && new Date(s.resolvedAt) >= new Date(weekStart)
   );
 
   const kpis = [

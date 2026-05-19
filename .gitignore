@@ -45,3 +45,4 @@ src/generated/
 
 # uploads
 uploads/
+dev.db

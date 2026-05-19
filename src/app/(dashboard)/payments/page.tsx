@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   CreditCard,
@@ -32,20 +32,21 @@ export default function PaymentsPage() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("All");
 
-  const fetchPayments = useCallback(async () => {
-    try {
-      const res = await fetch("/api/payments");
-      if (res.ok) setPayments(await res.json());
-    } catch {
-      // silently handle
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchPayments();
-  }, [fetchPayments]);
+    let cancelled = false;
+    async function load() {
+      try {
+        const res = await fetch("/api/payments");
+        if (res.ok && !cancelled) setPayments(await res.json());
+      } catch {
+        // silently handle
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, []);
 
   const filtered = payments.filter(
     (p) => statusFilter === "All" || p.status === statusFilter

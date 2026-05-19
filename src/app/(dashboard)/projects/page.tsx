@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Search,
   Plus,
@@ -30,7 +29,6 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 
 export default function ProjectsPage() {
-  const router = useRouter();
   const [projects, setProjects] = useState<ProjectWithRelations[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -52,29 +50,26 @@ export default function ProjectsPage() {
     notes: "",
   });
 
-  const fetchProjects = async () => {
-    try {
-      const params = new URLSearchParams();
-      if (search) params.set("search", search);
-      if (statusFilter) params.set("status", statusFilter);
-      if (priorityFilter) params.set("priority", priorityFilter);
-      const res = await fetch(`/api/projects?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setProjects(data);
-      }
-    } catch {
-      // silent
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    setLoading(true);
-    const timeout = setTimeout(fetchProjects, 300);
-    return () => clearTimeout(timeout);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let cancelled = false;
+    const timeout = setTimeout(async () => {
+      if (!cancelled) setLoading(true);
+      try {
+        const params = new URLSearchParams();
+        if (search) params.set("search", search);
+        if (statusFilter) params.set("status", statusFilter);
+        if (priorityFilter) params.set("priority", priorityFilter);
+        const res = await fetch(`/api/projects?${params.toString()}`);
+        if (res.ok && !cancelled) {
+          setProjects(await res.json());
+        }
+      } catch {
+        // silent
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }, 300);
+    return () => { cancelled = true; clearTimeout(timeout); };
   }, [search, statusFilter, priorityFilter]);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -105,7 +100,12 @@ export default function ProjectsPage() {
           budget: "",
           notes: "",
         });
-        fetchProjects();
+        const params = new URLSearchParams();
+        if (search) params.set("search", search);
+        if (statusFilter) params.set("status", statusFilter);
+        if (priorityFilter) params.set("priority", priorityFilter);
+        const reloadRes = await fetch(`/api/projects?${params.toString()}`);
+        if (reloadRes.ok) setProjects(await reloadRes.json());
       }
     } catch {
       // silent
