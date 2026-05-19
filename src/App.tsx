@@ -13,7 +13,6 @@ import {
   FileText,
   HardHat,
   Lock,
-  MapPin,
   Route,
   Search,
   ShieldCheck,
@@ -340,7 +339,7 @@ function App() {
                 <div className="upload-box">
                   <Camera size={32} />
                   <strong>Worker capture</strong>
-                  <p>Open job -> take photos -> confirm checklist -> submit for approval.</p>
+                  <p>Open the job, take photos, confirm the checklist, and submit for approval.</p>
                 </div>
               </div>
 
